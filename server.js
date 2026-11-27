@@ -6,6 +6,7 @@
  */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { explainPlan, DEFAULT_MODEL } from './server/explain.js';
@@ -72,9 +73,30 @@ async function serveStatic(req, res, pathname) {
   }
 }
 
-/** Reads the API key from the environment, tolerating stray whitespace and a common alternative name. */
-export function readApiKey(env = process.env) {
-  return String(env.GEMINI_API_KEY ?? env.GOOGLE_API_KEY ?? '').trim();
+const SECRET_FILE_PATHS = ['/etc/secrets/GEMINI_API_KEY', '/etc/secrets/gemini_api_key', '/etc/secrets/gemini-api-key'];
+
+/**
+ * Reads the API key from the environment, or from a Render "Secret File" when the
+ * variable is not set. Tolerates stray whitespace and a common alternative name.
+ */
+export function readApiKey(env = process.env, readText = (path) => readFileSync(path, 'utf8')) {
+  const fromEnv = String(env.GEMINI_API_KEY ?? env.GOOGLE_API_KEY ?? '').trim();
+  if (fromEnv) return fromEnv;
+  for (const path of SECRET_FILE_PATHS) {
+    try {
+      const text = String(readText(path)).trim();
+      if (text) return text;
+    } catch {
+      // file not present: try the next location
+    }
+  }
+  return '';
+}
+
+/** Where the key came from, for startup diagnostics (never the key itself). */
+export function keySource(env = process.env, readText) {
+  if (String(env.GEMINI_API_KEY ?? env.GOOGLE_API_KEY ?? '').trim()) return 'environment variable';
+  return readApiKey({}, readText) ? 'secret file' : 'none';
 }
 
 const SYSTEM_VARS = /^(PATH|HOME|HOSTNAME|PWD|SHLVL|TERM|LANG|PORT|WEB_CONCURRENCY|NODE_ENV|NODE_VERSION|YARN_VERSION|IS_PULL_REQUEST|OLDPWD|_|RENDER.*)$/;
@@ -112,7 +134,7 @@ export function createAppServer({ fetchImpl = globalThis.fetch, apiKey = readApi
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT) || 8080;
   createAppServer().listen(port, () => {
-    console.log(`Listening on :${port}${readApiKey() ? ' (Gemini key found)' : ' (no GEMINI_API_KEY: AI explanations disabled)'}`);
+    console.log(`Listening on :${port}${readApiKey() ? ` (Gemini key found via ${keySource()})` : ' (no GEMINI_API_KEY: AI explanations disabled)'}`);
     console.log(`Custom environment variable names seen by the app: ${customEnvNames().join(' | ') || '(none)'}`);
   });
 }

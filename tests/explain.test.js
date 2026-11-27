@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { parseRequest, buildPrompt, parseGeminiResponse, explainPlan } from '../server/explain.js';
 import { RateLimiter } from '../server/ratelimit.js';
-import { createAppServer, readApiKey, customEnvNames } from '../server.js';
+import { createAppServer, readApiKey, keySource, customEnvNames } from '../server.js';
 import { buildPlan } from '../js/engine.js';
 import { requestExplanation, ExplainError } from '../js/explain.js';
 
@@ -162,4 +162,18 @@ test('customEnvNames lists custom names only (including mislabelled ones), never
   const names = customEnvNames({ GEMINI_API_KEY: 'secret-value', PATH: '/bin', 'clean-air-demo': 'secret2', HOME: '/h', RENDER_SERVICE_ID: 'x', PORT: '1' });
   assert.deepEqual(names, ['GEMINI_API_KEY', 'clean-air-demo']);
   assert.ok(!JSON.stringify(names).includes('secret'));
+});
+
+test('readApiKey falls back to a secret file and reports where the key came from', () => {
+  const files = { '/etc/secrets/GEMINI_API_KEY': '  filekey\n' };
+  const read = (p) => {
+    if (p in files) return files[p];
+    throw new Error('ENOENT');
+  };
+  assert.equal(readApiKey({}, read), 'filekey');
+  assert.equal(keySource({}, read), 'secret file');
+  assert.equal(readApiKey({ GEMINI_API_KEY: 'envkey' }, read), 'envkey', 'env wins');
+  assert.equal(keySource({ GEMINI_API_KEY: 'envkey' }, read), 'environment variable');
+  assert.equal(readApiKey({}, () => { throw new Error('ENOENT'); }), '');
+  assert.equal(keySource({}, () => '   '), 'none');
 });
