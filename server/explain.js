@@ -10,6 +10,8 @@ import { buildPlan } from '../js/engine.js';
 
 export const LANGUAGES = Object.freeze({ en: 'English', hi: 'Hindi (Devanagari script)', kn: 'Kannada' });
 export const DEFAULT_MODEL = 'gemini-2.5-flash';
+/** Tried in order when a model is not found, so a retired model name does not break the demo. */
+export const FALLBACK_MODELS = Object.freeze(['gemini-flash-latest', 'gemini-2.0-flash', 'gemini-2.5-flash-lite']);
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const TIMEOUT_MS = 15000;
 const MAX_OUTPUT_CHARS = 2500;
@@ -114,25 +116,41 @@ export async function explainPlan(body, { fetchImpl = globalThis.fetch, apiKey =
   if (!apiKey) return { ok: false, status: 503, error: 'AI explanations are not configured on this server.' };
 
   const { system, user } = buildPrompt(built.plan, parsed);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    const res = await fetchImpl(`${GEMINI_BASE}/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST',
-      signal: controller.signal,
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ text: user }] }],
-        generationConfig: { temperature: 0.3, maxOutputTokens: 900 },
-      }),
-    });
-    if (!res.ok) return { ok: false, status: 502, error: 'The AI service returned an error.' };
-    const text = parseGeminiResponse(await res.json());
-    return text ? { ok: true, text, model } : { ok: false, status: 502, error: 'The AI service returned no usable text.' };
-  } catch {
-    return { ok: false, status: 504, error: 'The AI service did not respond in time.' };
-  } finally {
-    clearTimeout(timer);
+  const payload = JSON.stringify({
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: 'user', parts: [{ text: user }] }],
+    generationConfig: { temperature: 0.3, maxOutputTokens: 900 },
+  });
+
+  const models = [...new Set([model, ...FALLBACK_MODELS])];
+  let detail = '';
+  for (const candidate of models) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    try {
+      const res = await fetchImpl(`${GEMINI_BASE}/${encodeURIComponent(candidate)}:generateContent`, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+        body: payload,
+      });
+      if (res.ok) {
+        const text = parseGeminiResponse(await res.json());
+        if (text) return { ok: true, text, model: candidate };
+        detail = `${candidate}: empty or blocked response`;
+        continue;
+      }
+      const body = await res.json().catch(() => ({}));
+      const message = String(body?.error?.message ?? '').replace(apiKey, '[key]').slice(0, 200);
+      detail = `${candidate}: HTTP ${res.status} ${message}`;
+      // Model missing or unsupported: try the next one. Auth, quota or other errors will not improve.
+      if (res.status !== 404 && res.status !== 400) break;
+    } catch {
+      detail = `${candidate}: request failed or timed out`;
+      break;
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  return { ok: false, status: 502, error: 'The AI service returned an error.', detail };
 }

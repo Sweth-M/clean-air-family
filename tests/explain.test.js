@@ -72,10 +72,13 @@ test('explainPlan maps failures to safe statuses without leaking details', async
   assert.equal((await explainPlan(bad, { apiKey: '' })).status, 503);
   assert.equal((await explainPlan({ input: { mode: 'walk' }, language: 'en' }, { apiKey: 'k' })).status, 422);
   assert.equal((await explainPlan({ input, language: 'zz' }, { apiKey: 'k' })).status, 400);
-  assert.equal((await explainPlan(bad, { apiKey: 'k', fetchImpl: async () => ({ ok: false, status: 500 }) })).status, 502);
-  assert.equal((await explainPlan(bad, { apiKey: 'k', fetchImpl: async () => { throw new Error('secret-key-in-message'); } })).status, 504);
+  assert.equal((await explainPlan(bad, { apiKey: 'k', fetchImpl: async () => ({ ok: false, status: 500, json: async () => ({}) }) })).status, 502);
+  assert.equal((await explainPlan(bad, { apiKey: 'k', fetchImpl: async () => { throw new Error('secret-key-in-message'); } })).status, 502);
   const r = await explainPlan(bad, { apiKey: 'k', fetchImpl: async () => { throw new Error('secret-key-in-message'); } });
   assert.ok(!JSON.stringify(r).includes('secret'));
+  const leaky = await explainPlan(bad, { apiKey: 'sekret123', fetchImpl: async () => ({ ok: false, status: 403, json: async () => ({ error: { message: 'API key sekret123 not valid' } }) }) });
+  assert.ok(!JSON.stringify(leaky).includes('sekret123'), 'upstream message must be scrubbed of the key');
+  assert.match(leaky.detail, /HTTP 403/);
 });
 
 test('RateLimiter enforces per-client and global limits and resets by window', () => {
@@ -176,4 +179,24 @@ test('readApiKey falls back to a secret file and reports where the key came from
   assert.equal(keySource({ GEMINI_API_KEY: 'envkey' }, read), 'environment variable');
   assert.equal(readApiKey({}, () => { throw new Error('ENOENT'); }), '');
   assert.equal(keySource({}, () => '   '), 'none');
+});
+
+test('explainPlan falls back to another model when the first is not found, but stops on auth errors', async () => {
+  const seen = [];
+  const f404then200 = async (url) => {
+    seen.push(url.match(/models\/([^:]+):/)[1]);
+    if (seen.length === 1) return { ok: false, status: 404, json: async () => ({ error: { message: 'model not found' } }) };
+    return geminiOk('fallback worked')();
+  };
+  const r = await explainPlan({ input, language: 'en' }, { fetchImpl: f404then200, apiKey: 'k', model: 'old-model' });
+  assert.equal(r.ok, true);
+  assert.equal(r.text, 'fallback worked');
+  assert.equal(seen[0], 'old-model');
+  assert.equal(seen.length, 2);
+
+  let calls = 0;
+  const f403 = async () => { calls += 1; return { ok: false, status: 403, json: async () => ({ error: { message: 'denied' } }) }; };
+  const denied = await explainPlan({ input, language: 'en' }, { fetchImpl: f403, apiKey: 'k' });
+  assert.equal(denied.ok, false);
+  assert.equal(calls, 1, 'auth errors are not retried across models');
 });

@@ -121,6 +121,7 @@ export function createAppServer({ fetchImpl = globalThis.fetch, apiKey = readApi
       if (!limiter.allow(clientId(req))) return sendJson(res, 429, { error: 'Too many requests. Please wait a minute.' });
       try {
         const result = await explainPlan(await readJson(req), { fetchImpl, apiKey, model });
+        if (!result.ok && result.detail) console.error(`Gemini call failed: ${result.detail}`);
         return result.ok ? sendJson(res, 200, { text: result.text }) : sendJson(res, result.status, { error: result.error });
       } catch (err) {
         return sendJson(res, err.status ?? 500, { error: err.status ? 'Invalid request.' : 'Server error.' });
