@@ -253,3 +253,8 @@ test('parseGeminiResponse ignores thought parts', () => {
   const json = { candidates: [{ content: { parts: [{ text: 'internal reasoning', thought: true }, { text: 'Final answer' }] } }] };
   assert.equal(parseGeminiResponse(json), 'Final answer');
 });
+
+test('parseGeminiResponse rejects a reply cut off by the token limit', () => {
+  const json = { candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: 'half a sent' }] } }] };
+  assert.equal(parseGeminiResponse(json), null);
+});

@@ -119,7 +119,7 @@ export function parseGeminiResponse(json) {
     .map((p) => (typeof p?.text === 'string' ? p.text : ''))
     .join('')
     .trim();
-  if (!text || cand?.finishReason === 'SAFETY') return null;
+  if (!text || cand?.finishReason === 'SAFETY' || cand?.finishReason === 'MAX_TOKENS') return null;
   return text.slice(0, MAX_OUTPUT_CHARS);
 }
 
@@ -139,7 +139,7 @@ export async function explainPlan(body, { fetchImpl = globalThis.fetch, apiKey =
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text: user }] }],
     // No temperature/top_p/top_k: Gemini 3.6 Flash and 3.5 Flash-Lite reject the deprecated sampling parameters.
-    generationConfig: { maxOutputTokens: 2048 },
+    generationConfig: { maxOutputTokens: 8192, thinkingConfig: { thinkingLevel: 'low' } },
   });
 
   const models = [...new Set([model, ...FALLBACK_MODELS])];
