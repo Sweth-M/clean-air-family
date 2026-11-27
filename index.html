@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://geocoding-api.open-meteo.com https://air-quality-api.open-meteo.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://geocoding-api.open-meteo.com https://air-quality-api.open-meteo.com; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="A winter smog assistant for families: personalised outdoor guidance, indoor air hacks, low-emission routines and impact estimates.">
   <title>Clean Air Family Planner: winter smog assistant</title>
@@ -129,6 +129,25 @@
         <h3 id="impact-heading">Your impact today</h3>
         <dl id="impact-list"></dl>
         <p class="note" id="impact-note"></p>
+      </section>
+      <section class="ai" aria-labelledby="ai-heading">
+        <h3 id="ai-heading">Explain it simply with AI</h3>
+        <div class="row">
+          <div class="field">
+            <label for="ai-language">Language</label>
+            <select id="ai-language" name="ai-language">
+              <option value="en">English</option>
+              <option value="hi">हिन्दी (Hindi)</option>
+              <option value="kn">ಕನ್ನಡ (Kannada)</option>
+            </select>
+          </div>
+          <div class="field action">
+            <button type="button" id="explain" class="secondary">Explain with Gemini</button>
+          </div>
+        </div>
+        <p id="ai-status" class="status" role="status" aria-live="polite"></p>
+        <div id="ai-output" class="ai-output" lang="en"></div>
+        <p class="note">AI wording is generated from the plan above and can contain mistakes. The plan itself comes from fixed, tested rules.</p>
       </section>
       <p class="note" id="disclaimer"></p>
     </section>

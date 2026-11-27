@@ -2,7 +2,7 @@
 
 A winter-smog assistant for families. Enter today's air quality and a few facts about your household, and it builds a plan for **outdoor activity, protection, indoor air and daily routines**, then shows the **impact** of following it (exposure avoided and CO₂ saved).
 
-Built for PromptWars Virtual, Challenge 06: Urban Air Quality Assistant.
+Built for PromptWars Virtual, Challenge 06: Urban Air Quality Assistant. A **GenAI-powered** assistant: deterministic rules decide the advice, and Gemini explains it in plain language in English, Hindi or Kannada.
 
 **Live demo:** _add your deployed link here_ · **Demo video:** _add your video link here_
 
@@ -20,7 +20,8 @@ Built for PromptWars Virtual, Challenge 06: Urban Air Quality Assistant.
    - Generates advice per level for outdoors, masks, indoor air and routines. Rules depend on context, e.g. cooking fuel changes kitchen advice, a purifier owner is told to run it while others get a DIY Corsi–Rosenthal box, masks for babies under 2 are discouraged.
    - Uses hourly data to find the **cleanest and dirtiest 2-hour windows** for ventilating and for unavoidable outdoor time.
    - Chooses a **commute swap** by distance and transport: walk or cycle for short trips, metro or bus where available, car pool for solo car drivers. It only suggests swaps that cut CO₂ by at least 20%.
-4. **Impact insights.** Estimates the PM2.5 breathed during commute and outdoor time with and without the plan, and weekly CO₂ saved by the swap.
+4. **GenAI explainer** (`server/explain.js`). The server re-runs the engine on validated inputs and gives Gemini only the resulting facts, wrapped as data, with a system prompt that forbids inventing numbers or giving medical advice. Gemini returns a short summary, the top 3 actions and a "why it matters" paragraph using the computed exposure and CO₂ figures. If the AI is unavailable the full plan still shows.
+5. **Impact insights.** Estimates the PM2.5 breathed during commute and outdoor time with and without the plan, and weekly CO₂ saved by the swap.
 
 ## Assumptions
 
@@ -37,7 +38,8 @@ All estimates are rounded and indicative. They live in `js/constants.js` so they
 
 - Runs entirely in the browser. **No personal or health data is stored, logged or sent.** The only network call is the optional city lookup, which sends the city name to Open-Meteo.
 - Strict **Content-Security-Policy** (`default-src 'none'`, scripts and styles from self only, `connect-src` pinned to two hosts). No inline scripts or styles.
-- All dynamic text is written with `textContent`. There is no `innerHTML`, `eval` or `document.write` (a test enforces this).
+- The Gemini API key lives only in a server environment variable and is sent in a header, never in the URL or the browser. The server accepts only allow-listed fields, caps bodies at 16 KB, rate-limits per client and globally, and returns generic errors that never echo upstream details.
+- All dynamic text, including AI output, is written with `textContent`. There is no `innerHTML`, `eval` or `document.write` (a test enforces this).
 - Inputs are validated with explicit ranges, enumerations are checked with `Object.hasOwn`, and city text is URL-encoded. Requests have a timeout, send no credentials and no referrer.
 - No dependencies, so there is no supply-chain surface.
 
@@ -47,16 +49,16 @@ Semantic landmarks and a skip link, every control labelled, grouped with `fields
 
 ## Efficiency
 
-About 25 KB of source, zero dependencies, no build step, no framework. Engine work is a handful of arithmetic operations. One lookup makes two small requests with an 8 s timeout.
+About 40 KB of source, zero dependencies, no build step, no framework. Engine work is a handful of arithmetic operations. One lookup makes two small requests with an 8 s timeout.
 
 ## Testing
 
 ```bash
 npm test      # Node's built-in test runner, no installs needed
-npm start     # local preview at http://localhost:8080
+npm start     # http://localhost:8080 (set GEMINI_API_KEY to enable AI explanations)
 ```
 
-38 tests cover the AQI maths and edge cases, validation, window detection, commute-swap logic, level escalation, context-specific advice, impact maths (including zero-exposure), the API layer with a mocked `fetch` (success, unknown place, HTTP error, network failure, URL encoding), and static checks on accessibility, CSP and repo size. GitHub Actions runs them on every push.
+50 tests cover the AQI maths and edge cases, validation, window detection, commute-swap logic, level escalation, context-specific advice, impact maths (including zero-exposure), the API layer with a mocked `fetch` (success, unknown place, HTTP error, network failure, URL encoding), the GenAI path (request validation, prompt construction and injection resistance, mocked Gemini success and failures, rate limiting, HTTP size/method/type checks, static-file allow-list), and static checks on accessibility, CSP and repo size. GitHub Actions runs them on every push.
 
 ## Project layout
 
@@ -68,16 +70,26 @@ js/engine.js        pure decision engine
 js/api.js           Open-Meteo lookup and parsing
 js/app.js           DOM glue
 tests/              engine, api and html/security tests
-scripts/serve.js    local static server
+server.js           static server + POST /api/explain
+server/explain.js   validation, prompt building, Gemini call
+server/ratelimit.js per-client and global limiter
+js/explain.js       browser client for the explainer
+Dockerfile          Cloud Run image
 ```
 
 ## Gen AI usage
 
-Claude (Anthropic) was used during development to design the decision logic, write the code and tests, and draft this README. The shipped app calls **no** generative AI at runtime: advice comes from deterministic, tested rules so it is predictable and cannot hallucinate health guidance.
+- **Gemini** (Google AI Studio API, model set by `GEMINI_MODEL`, default `gemini-2.5-flash`) generates the plain-language family explanation and the "why it matters" impact narrative, in English, Hindi or Kannada. Facts come only from the rule engine, so health guidance is never model-invented.
+- **Claude** (Anthropic) was used during development to design the logic, write code and tests, and draft this README.
 
-## Deploy (GitHub Pages)
+## Deploy (Google Cloud Run, one URL for app and API)
 
-Repository **Settings → Pages → Deploy from a branch → `main` / root**. The app is static, so no build is needed.
+```bash
+gcloud run deploy clean-air-family --source . --region asia-south1 \
+  --allow-unauthenticated --set-env-vars GEMINI_API_KEY=YOUR_KEY
+```
+
+Get a key from Google AI Studio. Without a key the app still works and the explainer button reports that AI is not configured.
 
 ## Data credit
 

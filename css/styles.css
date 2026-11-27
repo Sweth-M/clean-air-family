@@ -148,3 +148,8 @@ a { color: var(--accent); }
   .field.action { padding-bottom: 0; flex-basis: 100%; }
   .field.action button { width: 100%; }
 }
+
+.ai { background: #fff; border-radius: 8px; padding: 0.25rem 1rem 0.75rem; margin-top: 1rem; }
+.ai h3 { margin: 0.5rem 0 0.5rem; font-size: 1.1rem; }
+.ai-output p { margin: 0.5rem 0; white-space: pre-line; }
+.ai-output:empty { display: none; }

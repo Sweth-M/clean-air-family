@@ -48,7 +48,7 @@ test('CSP is strict: no inline script/style allowance, no remote scripts', () =>
 });
 
 test('source never uses innerHTML, eval or document.write', () => {
-  for (const f of ['app.js', 'api.js', 'engine.js']) {
+  for (const f of ['app.js', 'api.js', 'engine.js', 'explain.js']) {
     const src = readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /innerHTML|outerHTML|insertAdjacentHTML|eval\(|new Function|document\.write/, f);
   }
