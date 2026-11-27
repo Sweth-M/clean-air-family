@@ -175,6 +175,15 @@ test('impact: plan exposure is lower than baseline and a mask is only counted at
   assert.equal(clean.weeklyCo2SavedKg, 0);
 });
 
+test('impact reports a signed change: a bus swap in clean air can raise personal exposure', () => {
+  const { plan } = buildPlan({ pm25: 20, mode: 'car_diesel', distanceKm: 8, publicTransport: 'bus', outdoorMinutes: 0 });
+  assert.equal(plan.impact.swap.to, 'bus');
+  assert.ok(plan.impact.reductionPct < 0, `expected negative, got ${plan.impact.reductionPct}`);
+  assert.ok(plan.impact.weeklyCo2SavedKg > 0);
+  const text = plan.sections.flatMap((s) => s.items).find((i) => i.id === 'commute-swap').text;
+  assert.match(text, /mainly about emissions/);
+});
+
 test('impact handles zero-exposure households without dividing by zero', () => {
   const { plan } = buildPlan({ pm25: 150, mode: 'wfh', distanceKm: 0, outdoorMinutes: 0 });
   assert.equal(plan.impact.baselineUg, 0);

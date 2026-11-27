@@ -169,7 +169,7 @@ function renderImpact(impact) {
   dl.replaceChildren();
   const rows = [
     ['Estimated PM2.5 you breathe from commute and outdoor time, as usual', `${impact.baselineUg} µg`],
-    ['With today’s plan', `${impact.planUg} µg (${impact.reductionPct}% lower)`],
+    ['With today’s plan', `${impact.planUg} µg (${Math.abs(impact.reductionPct)}% ${impact.reductionPct >= 0 ? 'lower' : 'higher'})`],
     ['CO₂ saved per week by the suggested commute swap', impact.swap ? `${impact.weeklyCo2SavedKg} kg` : 'No swap suggested'],
   ];
   for (const [term, value] of rows) dl.append(el('div', {}, [el('dt', { text: term }), el('dd', { text: value })]));

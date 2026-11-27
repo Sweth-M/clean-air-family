@@ -203,7 +203,8 @@ function computeImpact(input, level, windows, pm25) {
 
   const baselineUg = baseCommute + baseOutdoor;
   const planUg = (planCommuteRaw + planOutdoor) * maskFactor;
-  const reductionPct = baselineUg > 0 ? Math.max(0, Math.round((1 - planUg / baselineUg) * 100)) : 0;
+  // Signed: negative means the plan raises personal exposure (e.g. bus vs car when air is clean).
+  const reductionPct = baselineUg > 0 ? Math.round((1 - planUg / baselineUg) * 100) : 0;
 
   let swap = null;
   let weeklyCo2SavedKg = 0;
@@ -214,7 +215,7 @@ function computeImpact(input, level, windows, pm25) {
       from: commute.mode,
       to: alt,
       minutesOneWay: Math.round(commuteMinutesOneWay(alt, commute.distanceKm)),
-      exposureCutPct: baseCommute > 0 ? Math.max(0, Math.round((1 - planCommuteRaw / baseCommute) * 100)) : 0,
+      exposureCutPct: baseCommute > 0 ? Math.round((1 - planCommuteRaw / baseCommute) * 100) : 0,
     };
   }
 
@@ -357,7 +358,7 @@ function routineItems(input, impact) {
       `Switch your ${commute.distanceKm} km commute from ${from} to ${to} (about ${impact.swap.minutesOneWay} min each way)`,
     ];
     if (impact.weeklyCo2SavedKg > 0) parts.push(`to save about ${impact.weeklyCo2SavedKg} kg of CO₂ a week`);
-    items.push(item('commute-swap', parts.join(' ') + (impact.swap.exposureCutPct > 0 ? ` and cut your commute exposure by about ${impact.swap.exposureCutPct}%.` : '.')));
+    items.push(item('commute-swap', parts.join(' ') + (impact.swap.exposureCutPct > 0 ? ` and cut your commute exposure by about ${impact.swap.exposureCutPct}%.` : '. This is mainly about emissions, since a bus commute can expose you to a little more air pollution than a closed car.')));
   } else if (['wfh', 'walk', 'cycle', 'metro'].includes(commute.mode)) {
     items.push(item('commute-good', 'Your usual way of travelling is already low-emission. Keep it up.'));
   }
