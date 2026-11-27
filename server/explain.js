@@ -13,7 +13,8 @@ export const DEFAULT_MODEL = 'gemini-2.5-flash';
 /** Tried in order when a model is not found, so a retired model name does not break the demo. */
 export const FALLBACK_MODELS = Object.freeze(['gemini-flash-latest', 'gemini-2.0-flash', 'gemini-2.5-flash-lite']);
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
-const TIMEOUT_MS = 15000;
+const ATTEMPT_TIMEOUT_MS = 12000;
+const TOTAL_BUDGET_MS = 40000;
 const MAX_OUTPUT_CHARS = 2500;
 
 const INPUT_KEYS = [
@@ -123,10 +124,13 @@ export async function explainPlan(body, { fetchImpl = globalThis.fetch, apiKey =
   });
 
   const models = [...new Set([model, ...FALLBACK_MODELS])];
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
   let detail = '';
   for (const candidate of models) {
+    const remaining = deadline - Date.now();
+    if (remaining < 2000) break;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), Math.min(ATTEMPT_TIMEOUT_MS, remaining));
     try {
       const res = await fetchImpl(`${GEMINI_BASE}/${encodeURIComponent(candidate)}:generateContent`, {
         method: 'POST',
@@ -143,14 +147,14 @@ export async function explainPlan(body, { fetchImpl = globalThis.fetch, apiKey =
       const body = await res.json().catch(() => ({}));
       const message = String(body?.error?.message ?? '').replace(apiKey, '[key]').slice(0, 200);
       detail = `${candidate}: HTTP ${res.status} ${message}`;
-      // Model missing or unsupported: try the next one. Auth, quota or other errors will not improve.
-      if (res.status !== 404 && res.status !== 400) break;
+      // A bad or unauthorised key will fail on every model, so stop. Anything else (model missing,
+      // overloaded, rate-limited, server error) may succeed on the next model.
+      if (res.status === 401 || res.status === 403) break;
     } catch {
       detail = `${candidate}: request failed or timed out`;
-      break;
     } finally {
       clearTimeout(timer);
     }
   }
-  return { ok: false, status: 502, error: 'The AI service returned an error.', detail };
+  return { ok: false, status: 502, error: 'The AI service is busy or returned an error. Please try again in a moment.', detail };
 }

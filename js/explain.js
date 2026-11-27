@@ -7,7 +7,7 @@ export class ExplainError extends Error {}
  */
 export async function requestExplanation({ input, hourly, place, language }, fetchImpl = globalThis.fetch) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const timer = setTimeout(() => controller.abort(), 50000);
   try {
     const res = await fetchImpl('/api/explain', {
       method: 'POST',

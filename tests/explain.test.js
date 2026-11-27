@@ -200,3 +200,28 @@ test('explainPlan falls back to another model when the first is not found, but s
   assert.equal(denied.ok, false);
   assert.equal(calls, 1, 'auth errors are not retried across models');
 });
+
+test('explainPlan moves to the next model when one is overloaded (503) or times out', async () => {
+  const seen = [];
+  const flaky = async (url, opts) => {
+    const m = url.match(/models\/([^:]+):/)[1];
+    seen.push(m);
+    if (seen.length === 1) return { ok: false, status: 503, json: async () => ({ error: { message: 'high demand' } }) };
+    if (seen.length === 2) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+    return geminiOk('third time lucky')();
+  };
+  const r = await explainPlan({ input, language: 'en' }, { fetchImpl: flaky, apiKey: 'k', model: 'm0' });
+  assert.equal(r.ok, true);
+  assert.equal(r.text, 'third time lucky');
+  assert.equal(seen.length, 3);
+  assert.equal(new Set(seen).size, 3, 'each attempt uses a different model');
+});
+
+test('explainPlan reports a friendly error and the last reason when every model fails', async () => {
+  const f = async () => ({ ok: false, status: 503, json: async () => ({ error: { message: 'high demand' } }) });
+  const r = await explainPlan({ input, language: 'en' }, { fetchImpl: f, apiKey: 'k' });
+  assert.equal(r.ok, false);
+  assert.equal(r.status, 502);
+  assert.match(r.error, /busy/i);
+  assert.match(r.detail, /HTTP 503/);
+});
