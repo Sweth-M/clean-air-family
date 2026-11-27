@@ -72,7 +72,19 @@ async function serveStatic(req, res, pathname) {
   }
 }
 
-export function createAppServer({ fetchImpl = globalThis.fetch, apiKey = process.env.GEMINI_API_KEY ?? '', model = process.env.GEMINI_MODEL || DEFAULT_MODEL, limiter = new RateLimiter() } = {}) {
+/** Reads the API key from the environment, tolerating stray whitespace and a common alternative name. */
+export function readApiKey(env = process.env) {
+  return String(env.GEMINI_API_KEY ?? env.GOOGLE_API_KEY ?? '').trim();
+}
+
+const SYSTEM_VARS = /^(PATH|HOME|HOSTNAME|PWD|SHLVL|TERM|LANG|PORT|WEB_CONCURRENCY|NODE_ENV|NODE_VERSION|YARN_VERSION|IS_PULL_REQUEST|OLDPWD|_|RENDER.*)$/;
+
+/** Names (never values) of custom environment variables, for startup diagnostics. */
+export function customEnvNames(env = process.env) {
+  return Object.keys(env).filter((k) => !SYSTEM_VARS.test(k)).sort();
+}
+
+export function createAppServer({ fetchImpl = globalThis.fetch, apiKey = readApiKey(), model = process.env.GEMINI_MODEL || DEFAULT_MODEL, limiter = new RateLimiter() } = {}) {
   return createServer(async (req, res) => {
     let pathname;
     try {
@@ -99,5 +111,8 @@ export function createAppServer({ fetchImpl = globalThis.fetch, apiKey = process
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT) || 8080;
-  createAppServer().listen(port, () => console.log(`Listening on :${port}${process.env.GEMINI_API_KEY ? '' : ' (no GEMINI_API_KEY: AI explanations disabled)'}`));
+  createAppServer().listen(port, () => {
+    console.log(`Listening on :${port}${readApiKey() ? ' (Gemini key found)' : ' (no GEMINI_API_KEY: AI explanations disabled)'}`);
+    console.log(`Custom environment variable names seen by the app: ${customEnvNames().join(' | ') || '(none)'}`);
+  });
 }

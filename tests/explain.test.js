@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { parseRequest, buildPrompt, parseGeminiResponse, explainPlan } from '../server/explain.js';
 import { RateLimiter } from '../server/ratelimit.js';
-import { createAppServer } from '../server.js';
+import { createAppServer, readApiKey, customEnvNames } from '../server.js';
 import { buildPlan } from '../js/engine.js';
 import { requestExplanation, ExplainError } from '../js/explain.js';
 
@@ -149,4 +149,17 @@ test('client requestExplanation returns text and maps errors to ExplainError', a
   await assert.rejects(() => requestExplanation({ input, language: 'en' }, boom), ExplainError);
   const empty = async () => ({ ok: true, json: async () => ({ text: '  ' }) });
   await assert.rejects(() => requestExplanation({ input, language: 'en' }, empty), ExplainError);
+});
+
+test('readApiKey trims whitespace, accepts the alternative name and never invents a key', () => {
+  assert.equal(readApiKey({ GEMINI_API_KEY: '  abc\n' }), 'abc');
+  assert.equal(readApiKey({ GOOGLE_API_KEY: 'xyz' }), 'xyz');
+  assert.equal(readApiKey({ GEMINI_API_KEY: 'a', GOOGLE_API_KEY: 'b' }), 'a');
+  assert.equal(readApiKey({}), '');
+});
+
+test('customEnvNames lists custom names only (including mislabelled ones), never values', () => {
+  const names = customEnvNames({ GEMINI_API_KEY: 'secret-value', PATH: '/bin', 'clean-air-demo': 'secret2', HOME: '/h', RENDER_SERVICE_ID: 'x', PORT: '1' });
+  assert.deepEqual(names, ['GEMINI_API_KEY', 'clean-air-demo']);
+  assert.ok(!JSON.stringify(names).includes('secret'));
 });
