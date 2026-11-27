@@ -238,3 +238,18 @@ test('request uses current model ids and sends no deprecated sampling parameters
     assert.equal(key in sent.body.generationConfig, false, `${key} must not be sent`);
   }
 });
+
+test('prompt gives an unambiguous three-heading layout in each language', () => {
+  const { plan } = buildPlan(input);
+  for (const [lang, heading] of [['en', 'Top 3 actions'], ['hi', 'शीर्ष 3 कदम'], ['kn', 'ಪ್ರಮುಖ 3 ಕ್ರಮಗಳು']]) {
+    const { user } = buildPrompt(plan, { language: lang, place: '' });
+    assert.ok(user.includes(heading), lang);
+    assert.match(user, /1\. \(most important action\)/);
+    assert.match(user, /Replace every line in brackets/);
+  }
+});
+
+test('parseGeminiResponse ignores thought parts', () => {
+  const json = { candidates: [{ content: { parts: [{ text: 'internal reasoning', thought: true }, { text: 'Final answer' }] } }] };
+  assert.equal(parseGeminiResponse(json), 'Final answer');
+});

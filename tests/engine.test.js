@@ -182,6 +182,7 @@ test('impact reports a signed change: a bus swap in clean air can raise personal
   assert.ok(plan.impact.weeklyCo2SavedKg > 0);
   const text = plan.sections.flatMap((s) => s.items).find((i) => i.id === 'commute-swap').text;
   assert.match(text, /mainly about emissions/);
+  assert.ok(!/a bus commute/.test(text), 'wording must not be specific to buses');
 });
 
 test('impact handles zero-exposure households without dividing by zero', () => {

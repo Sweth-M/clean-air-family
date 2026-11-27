@@ -58,6 +58,12 @@ export function parseRequest(body) {
   return { ok: true, language, input, place, hourly };
 }
 
+const LANGUAGE_HEADINGS = Object.freeze({
+  en: { summary: 'Today', actions: 'Top 3 actions', why: 'Why it matters' },
+  hi: { summary: 'आज', actions: 'शीर्ष 3 कदम', why: 'यह क्यों मायने रखता है' },
+  kn: { summary: 'ಇಂದು', actions: 'ಪ್ರಮುಖ 3 ಕ್ರಮಗಳು', why: 'ಇದು ಏಕೆ ಮುಖ್ಯ' },
+});
+
 const SYSTEM_PROMPT = [
   'You are a calm, practical air-quality helper for families in Indian cities during winter smog.',
   'Use ONLY the facts in the FACTS block. Never invent numbers, medical claims, products or places.',
@@ -82,15 +88,26 @@ export function buildPrompt(plan, { language, place }) {
     `Exposure estimate: ${im.baselineUg} ug usual vs ${im.planUg} ug with plan (${im.reductionPct}% lower)`,
     `CO2 saved per week by commute swap: ${im.swap ? `${im.weeklyCo2SavedKg} kg` : 'no swap suggested'}`,
   );
+  const headings = LANGUAGE_HEADINGS[language];
   const user = [
     '<FACTS>',
     ...lines,
     '</FACTS>',
     '',
-    `Write in ${LANGUAGES[language]}, at most 170 words, in exactly three short parts separated by blank lines:`,
-    '1. A two-sentence summary of today for this family and place.',
-    '2. "Top 3 actions" (three short lines, the most important first).',
-    '3. "Why it matters": explain the direct impact of these choices using only the exposure and CO2 numbers above.',
+    `Write the answer in ${LANGUAGES[language]}. Use exactly this layout, with these three headings on their own lines, and no other text before or after:`,
+    '',
+    `${headings.summary}`,
+    '(two short sentences about today for this family and place)',
+    '',
+    `${headings.actions}`,
+    '1. (most important action)',
+    '2. (second action)',
+    '3. (third action)',
+    '',
+    `${headings.why}`,
+    '(two or three sentences explaining the effect of these choices using only the exposure and CO2 numbers in the facts)',
+    '',
+    'Replace every line in brackets with your own text. Keep the whole answer under 170 words.',
   ].join('\n');
   return { system: SYSTEM_PROMPT, user };
 }
@@ -98,6 +115,7 @@ export function buildPrompt(plan, { language, place }) {
 export function parseGeminiResponse(json) {
   const cand = json?.candidates?.[0];
   const text = (cand?.content?.parts ?? [])
+    .filter((p) => !p?.thought)
     .map((p) => (typeof p?.text === 'string' ? p.text : ''))
     .join('')
     .trim();
@@ -121,7 +139,7 @@ export async function explainPlan(body, { fetchImpl = globalThis.fetch, apiKey =
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text: user }] }],
     // No temperature/top_p/top_k: Gemini 3.6 Flash and 3.5 Flash-Lite reject the deprecated sampling parameters.
-    generationConfig: { maxOutputTokens: 900 },
+    generationConfig: { maxOutputTokens: 2048 },
   });
 
   const models = [...new Set([model, ...FALLBACK_MODELS])];

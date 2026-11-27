@@ -358,7 +358,7 @@ function routineItems(input, impact) {
       `Switch your ${commute.distanceKm} km commute from ${from} to ${to} (about ${impact.swap.minutesOneWay} min each way)`,
     ];
     if (impact.weeklyCo2SavedKg > 0) parts.push(`to save about ${impact.weeklyCo2SavedKg} kg of CO₂ a week`);
-    items.push(item('commute-swap', parts.join(' ') + (impact.swap.exposureCutPct > 0 ? ` and cut your commute exposure by about ${impact.swap.exposureCutPct}%.` : '. This is mainly about emissions, since a bus commute can expose you to a little more air pollution than a closed car.')));
+    items.push(item('commute-swap', parts.join(' ') + (impact.swap.exposureCutPct > 0 ? ` and cut your commute exposure by about ${impact.swap.exposureCutPct}%.` : '. This is mainly about emissions, since travelling in the open air can expose you to somewhat more pollution than a closed car.')));
   } else if (['wfh', 'walk', 'cycle', 'metro'].includes(commute.mode)) {
     items.push(item('commute-good', 'Your usual way of travelling is already low-emission. Keep it up.'));
   }
