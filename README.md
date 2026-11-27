@@ -1,0 +1,84 @@
+# Clean Air Family Planner
+
+A winter-smog assistant for families. Enter today's air quality and a few facts about your household, and it builds a plan for **outdoor activity, protection, indoor air and daily routines**, then shows the **impact** of following it (exposure avoided and CO₂ saved).
+
+Built for PromptWars Virtual, Challenge 06: Urban Air Quality Assistant.
+
+**Live demo:** _add your deployed link here_ · **Demo video:** _add your video link here_
+
+## Chosen vertical and persona
+
+**Vertical:** Urban air quality for households. **Persona:** a parent or caregiver in an Indian city during winter smog, who has to decide today whether children can play outside, how to commute, and what to do at home.
+
+## How it works
+
+1. **Air input.** Look up a city (live, modelled PM2.5/PM10 and hourly PM2.5 from Open-Meteo) or type PM2.5, PM10 or the AQI from a local monitor.
+2. **Household context.** Children under 12, adults over 60, asthma or heart conditions, pregnancy, cooking fuel, purifier, commute mode and distance, public transport, other outdoor time.
+3. **Decision engine** (`js/engine.js`, pure functions):
+   - Computes the **CPCB AQI** from PM2.5/PM10 breakpoints and maps it to a category (Good → Severe).
+   - Applies **sensitivity logic**: from Moderate upward, any sensitive member raises the household's level by one step (max 5).
+   - Generates advice per level for outdoors, masks, indoor air and routines. Rules depend on context, e.g. cooking fuel changes kitchen advice, a purifier owner is told to run it while others get a DIY Corsi–Rosenthal box, masks for babies under 2 are discouraged.
+   - Uses hourly data to find the **cleanest and dirtiest 2-hour windows** for ventilating and for unavoidable outdoor time.
+   - Chooses a **commute swap** by distance and transport: walk or cycle for short trips, metro or bus where available, car pool for solo car drivers. It only suggests swaps that cut CO₂ by at least 20%.
+4. **Impact insights.** Estimates the PM2.5 breathed during commute and outdoor time with and without the plan, and weekly CO₂ saved by the swap.
+
+## Assumptions
+
+All estimates are rounded and indicative. They live in `js/constants.js` so they can be reviewed and changed in one place.
+
+- AQI categories and PM breakpoints follow India's CPCB scheme. PM readings are treated as 24-hour averages.
+- Open-Meteo values are modelled (CAMS) estimates, not sensor readings, so the app tells users to cross-check a local monitor and lets them override every value.
+- Emission factors (g CO₂ per passenger-km), urban speeds, breathing rates and in-vehicle exposure shares are typical round numbers.
+- A well-fitted N95/FFP2 respirator is assumed to cut inhaled particles by about 60% in real-world use.
+- Only commute and outdoor exposure is estimated, not indoor exposure.
+- This is general guidance, not medical advice.
+
+## Security and privacy
+
+- Runs entirely in the browser. **No personal or health data is stored, logged or sent.** The only network call is the optional city lookup, which sends the city name to Open-Meteo.
+- Strict **Content-Security-Policy** (`default-src 'none'`, scripts and styles from self only, `connect-src` pinned to two hosts). No inline scripts or styles.
+- All dynamic text is written with `textContent`. There is no `innerHTML`, `eval` or `document.write` (a test enforces this).
+- Inputs are validated with explicit ranges, enumerations are checked with `Object.hasOwn`, and city text is URL-encoded. Requests have a timeout, send no credentials and no referrer.
+- No dependencies, so there is no supply-chain surface.
+
+## Accessibility
+
+Semantic landmarks and a skip link, every control labelled, grouped with `fieldset`/`legend`, error summary with links to the fields (`role="alert"`, focus moved to it), results announced via `aria-live`, focus moved to the result heading, ≥44px touch targets, visible focus rings, colour never the only signal (category text and level number are always shown), `prefers-reduced-motion` respected, responsive down to 320px.
+
+## Efficiency
+
+About 25 KB of source, zero dependencies, no build step, no framework. Engine work is a handful of arithmetic operations. One lookup makes two small requests with an 8 s timeout.
+
+## Testing
+
+```bash
+npm test      # Node's built-in test runner, no installs needed
+npm start     # local preview at http://localhost:8080
+```
+
+38 tests cover the AQI maths and edge cases, validation, window detection, commute-swap logic, level escalation, context-specific advice, impact maths (including zero-exposure), the API layer with a mocked `fetch` (success, unknown place, HTTP error, network failure, URL encoding), and static checks on accessibility, CSP and repo size. GitHub Actions runs them on every push.
+
+## Project layout
+
+```
+index.html          page, CSP, form
+css/styles.css      accessible styling
+js/constants.js     CPCB tables, emission/exposure assumptions
+js/engine.js        pure decision engine
+js/api.js           Open-Meteo lookup and parsing
+js/app.js           DOM glue
+tests/              engine, api and html/security tests
+scripts/serve.js    local static server
+```
+
+## Gen AI usage
+
+Claude (Anthropic) was used during development to design the decision logic, write the code and tests, and draft this README. The shipped app calls **no** generative AI at runtime: advice comes from deterministic, tested rules so it is predictable and cannot hallucinate health guidance.
+
+## Deploy (GitHub Pages)
+
+Repository **Settings → Pages → Deploy from a branch → `main` / root**. The app is static, so no build is needed.
+
+## Data credit
+
+Air-quality data: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0).

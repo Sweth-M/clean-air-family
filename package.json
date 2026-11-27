@@ -1,0 +1,13 @@
+{
+  "name": "clean-air-family-planner",
+  "version": "1.0.0",
+  "description": "Winter smog assistant for families: personalised outdoor guidance, indoor air hacks, low-emission routines and impact estimates.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\"",
+    "start": "node scripts/serve.js"
+  }
+}
