@@ -79,7 +79,7 @@ Dockerfile          Cloud Run image
 
 ## Gen AI usage
 
-- **Gemini** (Google AI Studio API, model set by `GEMINI_MODEL`, default `gemini-2.5-flash`) generates the plain-language family explanation and the "why it matters" impact narrative, in English, Hindi or Kannada. Facts come only from the rule engine, so health guidance is never model-invented.
+- **Gemini** (Google AI Studio API, model set by `GEMINI_MODEL`, default `gemini-3.6-flash`) generates the plain-language family explanation and the "why it matters" impact narrative, in English, Hindi or Kannada. Facts come only from the rule engine, so health guidance is never model-invented.
 - **Claude** (Anthropic) was used during development to design the logic, write code and tests, and draft this README.
 
 ## Deploy (Google Cloud Run, one URL for app and API)

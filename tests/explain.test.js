@@ -225,3 +225,16 @@ test('explainPlan reports a friendly error and the last reason when every model 
   assert.match(r.error, /busy/i);
   assert.match(r.detail, /HTTP 503/);
 });
+
+test('request uses current model ids and sends no deprecated sampling parameters', async () => {
+  let sent;
+  const f = async (url, opts) => {
+    sent = { url, body: JSON.parse(opts.body) };
+    return geminiOk('ok')();
+  };
+  await explainPlan({ input, language: 'en' }, { fetchImpl: f, apiKey: 'k' });
+  assert.match(sent.url, /models\/gemini-3\.6-flash:generateContent$/);
+  for (const key of ['temperature', 'topP', 'topK', 'top_p', 'top_k']) {
+    assert.equal(key in sent.body.generationConfig, false, `${key} must not be sent`);
+  }
+});

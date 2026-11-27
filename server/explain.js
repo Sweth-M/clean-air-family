@@ -9,9 +9,9 @@
 import { buildPlan } from '../js/engine.js';
 
 export const LANGUAGES = Object.freeze({ en: 'English', hi: 'Hindi (Devanagari script)', kn: 'Kannada' });
-export const DEFAULT_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_MODEL = 'gemini-3.6-flash';
 /** Tried in order when a model is not found, so a retired model name does not break the demo. */
-export const FALLBACK_MODELS = Object.freeze(['gemini-flash-latest', 'gemini-2.0-flash', 'gemini-2.5-flash-lite']);
+export const FALLBACK_MODELS = Object.freeze(['gemini-3.5-flash-lite', 'gemini-flash-latest']);
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const ATTEMPT_TIMEOUT_MS = 12000;
 const TOTAL_BUDGET_MS = 40000;
@@ -120,7 +120,8 @@ export async function explainPlan(body, { fetchImpl = globalThis.fetch, apiKey =
   const payload = JSON.stringify({
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text: user }] }],
-    generationConfig: { temperature: 0.3, maxOutputTokens: 900 },
+    // No temperature/top_p/top_k: Gemini 3.6 Flash and 3.5 Flash-Lite reject the deprecated sampling parameters.
+    generationConfig: { maxOutputTokens: 900 },
   });
 
   const models = [...new Set([model, ...FALLBACK_MODELS])];
