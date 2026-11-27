@@ -9,8 +9,10 @@ const TIMEOUT_MS = 8000;
 
 export class LookupError extends Error {}
 
-export function parseGeocode(json) {
-  const r = json?.results?.[0];
+/** Picks the best match, preferring Indian places because the app uses India's CPCB scale. */
+export function parseGeocode(json, preferCountry = 'IN') {
+  const results = Array.isArray(json?.results) ? json.results : [];
+  const r = results.find((x) => x?.country_code === preferCountry) ?? results[0];
   if (!r || !Number.isFinite(r.latitude) || !Number.isFinite(r.longitude)) return null;
   return {
     name: [r.name, r.admin1, r.country].filter((p) => typeof p === 'string' && p).join(', '),
@@ -57,7 +59,7 @@ export async function fetchLiveAir(city, fetchImpl = globalThis.fetch) {
   const query = String(city ?? '').trim();
   if (query.length < 2 || query.length > 80) throw new LookupError('Enter a city name between 2 and 80 characters.');
 
-  const geoParams = new URLSearchParams({ name: query, count: '1', language: 'en', format: 'json' });
+  const geoParams = new URLSearchParams({ name: query, count: '10', language: 'en', format: 'json' });
   const place = parseGeocode(await getJson(`${GEOCODE_URL}?${geoParams}`, fetchImpl));
   if (!place) throw new LookupError(`No place found for “${query}”.`);
 

@@ -24,6 +24,17 @@ test('parseGeocode builds a readable place name and rejects empty results', () =
   assert.equal(parseGeocode({ results: [{ name: 'X' }] }), null);
 });
 
+test('parseGeocode prefers an Indian match over a higher-ranked foreign one', () => {
+  const json = {
+    results: [
+      { name: 'Bangalore Town', admin1: 'Sindh', country: 'Pakistan', country_code: 'PK', latitude: 24.9, longitude: 67.0 },
+      { name: 'Bengaluru', admin1: 'Karnataka', country: 'India', country_code: 'IN', latitude: 12.97, longitude: 77.59 },
+    ],
+  };
+  assert.equal(parseGeocode(json).name, 'Bengaluru, Karnataka, India');
+  assert.equal(parseGeocode({ results: [json.results[0]] }).name, 'Bangalore Town, Sindh, Pakistan', 'falls back to first result');
+});
+
 test('parseAirQuality rounds values and drops null hours', () => {
   const r = parseAirQuality(air);
   assert.equal(r.pm25, 140);
