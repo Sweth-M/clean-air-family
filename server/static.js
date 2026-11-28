@@ -1,8 +1,8 @@
 /**
  * Static file serving tuned for a tiny app: every public file is read once at startup,
  * compressed once (brotli and gzip), and then served from memory with an ETag, so
- * requests cost no disk reads and no per-request compression. Only index.html, js/*.js
- * and css/*.css are ever served.
+ * requests cost no disk reads and no per-request compression. Only index.html and the .js/.css files under js/ and css/
+ * (including subfolders) are ever served.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -18,13 +18,18 @@ const TYPES = Object.freeze({
 const MIN_COMPRESS_BYTES = 512;
 const CACHE_CONTROL = 'public, max-age=300';
 
-/** Lists the public files as URL paths, e.g. ['/', '/js/app.js', '/css/styles.css']. */
+/** Lists the files under a public directory (recursively) as URL paths. */
+function listDir(root, dir) {
+  return readdirSync(join(root, dir), { withFileTypes: true }).flatMap((entry) => {
+    const rel = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) return listDir(root, rel);
+    return TYPES[extname(entry.name)] ? [`/${rel}`] : [];
+  });
+}
+
+/** Lists the public files as URL paths, e.g. ['/index.html', '/js/app.js', '/js/engine/aqi.js', '/css/styles.css']. */
 function publicPaths(root) {
-  const urls = ['/index.html'];
-  for (const dir of ['js', 'css']) {
-    for (const name of readdirSync(join(root, dir))) if (TYPES[extname(name)]) urls.push(`/${dir}/${name}`);
-  }
-  return urls;
+  return ['/index.html', ...listDir(root, 'js'), ...listDir(root, 'css')];
 }
 
 function buildEntry(root, url) {

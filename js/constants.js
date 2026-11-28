@@ -90,3 +90,6 @@ export const LIMITS = Object.freeze({
 export const DISCLAIMER =
   'General guidance based on CPCB AQI categories. It is not medical advice. ' +
   'Follow your doctor’s plan if anyone in the family has a lung or heart condition.';
+
+/** Travel modes that are already low-emission, so no swap is suggested for them. */
+export const LOW_EMISSION_MODES = Object.freeze(['wfh', 'walk', 'cycle', 'metro']);

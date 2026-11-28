@@ -27,6 +27,15 @@ The app separates **deciding** from **explaining** so the health guidance is alw
 - **Fail soft.** If lookup or AI fails, the plan still renders and the page says what happened.
 - **Nothing is persisted.** Caches live in memory (browser tab or server process) and expire.
 
+## Browser modules
+
+| Module | Responsibility |
+| --- | --- |
+| `js/app.js` | Page state and event handlers only |
+| `js/engine.js` and `js/engine/*` | The pure engine: AQI maths, validation, cleanest hours, impact, advice |
+| `js/render.js`, `js/form-errors.js`, `js/dom.js` | Rendering, accessible error display, `textContent`-only DOM helpers |
+| `js/api.js`, `js/explain.js`, `js/memo.js` | Open-Meteo lookup, explainer client, in-memory memo |
+
 ## Server modules
 
 | Module | Responsibility |

@@ -65,7 +65,7 @@ npm test      # Node's built-in test runner, no installs needed
 npm start     # http://localhost:8080 (set GEMINI_API_KEY to enable AI explanations)
 ```
 
-Over 70 tests cover the AQI maths and edge cases, validation, window detection, commute-swap logic, level escalation, context-specific advice, impact maths (including zero-exposure), the API layer with a mocked `fetch` (success, unknown place, HTTP error, network failure, URL encoding), the GenAI path (request validation, prompt construction and injection resistance, mocked Gemini success, fallback and failures, response caching), rate limiting, HTTP size/method/type checks, the static-file allow-list, compression and `ETag` behaviour, and static checks on accessibility, CSP and repo size.
+Over 70 tests (including one that follows the page's real import graph through the server) cover the AQI maths and edge cases, validation, window detection, commute-swap logic, level escalation, context-specific advice, impact maths (including zero-exposure), the API layer with a mocked `fetch` (success, unknown place, HTTP error, network failure, URL encoding), the GenAI path (request validation, prompt construction and injection resistance, mocked Gemini success, fallback and failures, response caching), rate limiting, HTTP size/method/type checks, the static-file allow-list, compression and `ETag` behaviour, and static checks on accessibility, CSP and repo size.
 
 ```bash
 npm run check   # dependency-free quality gate: every file parses; no tabs, trailing spaces, debugger, innerHTML or console.log in browser code
@@ -80,11 +80,21 @@ GitHub Actions runs both on every push.
 index.html            page, CSP, form
 css/styles.css        accessible styling
 js/constants.js       CPCB tables, emission/exposure assumptions
-js/engine.js          pure decision engine (typed with JSDoc)
+js/engine.js          public entry point: buildPlan and re-exports
+js/engine/aqi.js        CPCB AQI maths and category bands
+js/engine/validation.js form validation and normalisation
+js/engine/windows.js    cleanest and dirtiest hours of the day
+js/engine/impact.js     exposure and CO2 estimates, commute swap choice
+js/engine/numbers.js    small numeric helpers
+js/engine/advice.js     which recommendations apply at each level
+js/engine/types.js      JSDoc type definitions
 js/api.js             Open-Meteo lookup and parsing
 js/explain.js         browser client for the explainer
 js/memo.js            in-memory memo with expiry
-js/app.js             DOM glue
+js/dom.js             DOM helpers (textContent only)
+js/form-errors.js     accessible validation display and focus
+js/render.js          renders the plan and impact
+js/app.js             state and event wiring
 server.js             composes the modules below into the HTTP server
 server/http.js        responses, JSON body reader, client id
 server/static.js      in-memory compressed static files

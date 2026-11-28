@@ -63,6 +63,23 @@ test('ETag allows a 304 Not Modified on repeat requests', async () => {
   });
 });
 
+test('every browser module the page imports is actually served', async () => {
+  await withServer({}, async (base) => {
+    const seen = new Set();
+    const queue = ['/js/app.js'];
+    while (queue.length) {
+      const path = queue.pop();
+      if (seen.has(path)) continue;
+      seen.add(path);
+      const res = await get(`${base}${path}`);
+      assert.equal(res.status, 200, `${path} must be served`);
+      const text = await res.text();
+      for (const m of text.matchAll(/from '(\.{1,2}\/[^']+)'/g)) queue.push(new URL(m[1], `http://x${path}`).pathname);
+    }
+    assert.ok(seen.has('/js/engine/aqi.js') && seen.has('/js/engine/advice.js'), 'nested modules are reached');
+  });
+});
+
 test('only the public files are served', async () => {
   await withServer({}, async (base) => {
     for (const path of ['/server.js', '/package.json', '/server/secrets.js', '/js/', '/js/nope.js', '/../server.js', '/tests/perf.test.js']) {

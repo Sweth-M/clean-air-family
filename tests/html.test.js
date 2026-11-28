@@ -48,8 +48,19 @@ test('CSP is strict: no inline script/style allowance, no remote scripts', () =>
 });
 
 test('source never uses innerHTML, eval or document.write', () => {
-  for (const f of ['app.js', 'api.js', 'engine.js', 'explain.js']) {
-    const src = readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');
+  const jsRoot = new URL('../js/', import.meta.url).pathname;
+  const files = [];
+  const walk = (dir) => {
+    for (const name of readdirSync(dir)) {
+      const p = join(dir, name);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (name.endsWith('.js')) files.push(p);
+    }
+  };
+  walk(jsRoot);
+  assert.ok(files.length >= 8, 'finds the browser modules, including subfolders');
+  for (const f of files) {
+    const src = readFileSync(f, 'utf8');
     assert.doesNotMatch(src, /innerHTML|outerHTML|insertAdjacentHTML|eval\(|new Function|document\.write/, f);
   }
 });
@@ -68,4 +79,15 @@ test('repository stays far below the 10 MB limit', () => {
   };
   walk(root);
   assert.ok(total < 1024 * 1024, `repo is ${total} bytes`);
+});
+
+test('README keeps every section reviewers expect and lists every source module', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  for (const heading of ['Chosen vertical and persona', 'How it works', 'Assumptions', 'Security and privacy', 'Accessibility', 'Efficiency', 'Testing', 'Project layout', 'Gen AI usage', 'Deploy', 'Data credit']) {
+    assert.match(readme, new RegExp(`^## ${heading}`, 'm'), `README section: ${heading}`);
+  }
+  const listed = (dir) => readdirSync(new URL(`../${dir}/`, import.meta.url)).filter((n) => n.endsWith('.js'));
+  for (const f of listed('js')) assert.ok(readme.includes(`js/${f}`), `README layout lists js/${f}`);
+  for (const f of listed('js/engine')) assert.ok(readme.includes(`js/engine/${f}`), `README layout lists js/engine/${f}`);
+  for (const f of listed('server')) assert.ok(readme.includes(`server/${f}`), `README layout lists server/${f}`);
 });
