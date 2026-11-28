@@ -51,7 +51,12 @@ Semantic landmarks and a skip link, every control labelled, grouped with `fields
 
 ## Efficiency
 
-About 40 KB of source, zero dependencies, no build step, no framework. Engine work is a handful of arithmetic operations. One lookup makes two small requests with an 8 s timeout.
+About 70 KB of application source, zero dependencies, no build step, no framework. The decision engine is a handful of arithmetic operations.
+
+- **Static files are read and compressed once at startup** (brotli and gzip), then served from memory with an `ETag`, `Content-Length` and `304 Not Modified` support. A request costs no disk read and no compression work, and the largest script, `engine.js`, shrinks by about two thirds over the wire (19.5 KB to 6.4 KB with brotli).
+- **Identical Gemini requests are answered from a server cache** (1 hour, 200 entries, successful answers only), so repeat clicks cost no API call and no wait. Failed calls are never cached.
+- **The browser remembers** city lookups (10 minutes) and explanations (30 minutes) in memory only, so repeating either makes no network request. Nothing is written to storage.
+- **Bounded work everywhere:** 8 s lookup timeout, 12 s per Gemini attempt within a 40 s total budget, 16 KB request cap, per-client and global rate limits.
 
 ## Testing
 
@@ -60,31 +65,54 @@ npm test      # Node's built-in test runner, no installs needed
 npm start     # http://localhost:8080 (set GEMINI_API_KEY to enable AI explanations)
 ```
 
-50 tests cover the AQI maths and edge cases, validation, window detection, commute-swap logic, level escalation, context-specific advice, impact maths (including zero-exposure), the API layer with a mocked `fetch` (success, unknown place, HTTP error, network failure, URL encoding), the GenAI path (request validation, prompt construction and injection resistance, mocked Gemini success and failures, rate limiting, HTTP size/method/type checks, static-file allow-list), and static checks on accessibility, CSP and repo size. GitHub Actions runs them on every push.
+Over 70 tests cover the AQI maths and edge cases, validation, window detection, commute-swap logic, level escalation, context-specific advice, impact maths (including zero-exposure), the API layer with a mocked `fetch` (success, unknown place, HTTP error, network failure, URL encoding), the GenAI path (request validation, prompt construction and injection resistance, mocked Gemini success, fallback and failures, response caching), rate limiting, HTTP size/method/type checks, the static-file allow-list, compression and `ETag` behaviour, and static checks on accessibility, CSP and repo size.
+
+```bash
+npm run check   # dependency-free quality gate: every file parses; no tabs, trailing spaces, debugger, innerHTML or console.log in browser code
+npm run verify  # check + tests
+```
+
+GitHub Actions runs both on every push.
 
 ## Project layout
 
 ```
-index.html          page, CSP, form
-css/styles.css      accessible styling
-js/constants.js     CPCB tables, emission/exposure assumptions
-js/engine.js        pure decision engine
-js/api.js           Open-Meteo lookup and parsing
-js/app.js           DOM glue
-tests/              engine, api and html/security tests
-server.js           static server + POST /api/explain
-server/explain.js   validation, prompt building, Gemini call
-server/ratelimit.js per-client and global limiter
-js/explain.js       browser client for the explainer
-Dockerfile          Cloud Run image
+index.html            page, CSP, form
+css/styles.css        accessible styling
+js/constants.js       CPCB tables, emission/exposure assumptions
+js/engine.js          pure decision engine (typed with JSDoc)
+js/api.js             Open-Meteo lookup and parsing
+js/explain.js         browser client for the explainer
+js/memo.js            in-memory memo with expiry
+js/app.js             DOM glue
+server.js             composes the modules below into the HTTP server
+server/http.js        responses, JSON body reader, client id
+server/static.js      in-memory compressed static files
+server/explain.js     validation, prompt building, Gemini call and fallback
+server/cache.js       TTL cache for Gemini answers
+server/ratelimit.js   per-client and global limiter
+server/secrets.js     API key lookup (env var or secret file)
+scripts/check.js      dependency-free quality gate
+tests/                engine, api, html/security, explain and performance tests
+Dockerfile            container image with a health check
 ```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for how the pieces fit together.
 
 ## Gen AI usage
 
 - **Gemini** (Google AI Studio API, model set by `GEMINI_MODEL`, default `gemini-3.6-flash`) generates the plain-language family explanation and the "why it matters" impact narrative, in English, Hindi or Kannada. Facts come only from the rule engine, so health guidance is never model-invented.
 - **Claude** (Anthropic) was used during development to design the logic, write code and tests, and draft this README.
 
-## Deploy (Google Cloud Run, one URL for app and API)
+## Deploy (one URL for app and API)
+
+The Dockerfile works on any container host. The live demo runs on Render:
+
+1. Create a Web Service from the repo (Docker runtime, free plan).
+2. Add the key as an environment variable named `GEMINI_API_KEY`, or as a Secret File with that name.
+3. Deploy. The container reports its own health through a Docker `HEALTHCHECK`.
+
+On Google Cloud Run:
 
 ```bash
 gcloud run deploy clean-air-family --source . --region asia-south1 \

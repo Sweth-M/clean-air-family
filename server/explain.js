@@ -6,6 +6,7 @@
  * validated inputs and gives Gemini only the resulting facts, so the model
  * cannot be steered into inventing advice or numbers.
  */
+import { createHash } from 'node:crypto';
 import { buildPlan } from '../js/engine.js';
 
 export const LANGUAGES = Object.freeze({ en: 'English', hi: 'Hindi (Devanagari script)', kn: 'Kannada' });
@@ -126,7 +127,7 @@ export function parseGeminiResponse(json) {
 /**
  * @returns {Promise<{ok:true,text:string,model:string}|{ok:false,status:number,error:string}>}
  */
-export async function explainPlan(body, { fetchImpl = globalThis.fetch, apiKey = '', model = DEFAULT_MODEL } = {}) {
+export async function explainPlan(body, { fetchImpl = globalThis.fetch, apiKey = '', model = DEFAULT_MODEL, cache = null } = {}) {
   const parsed = parseRequest(body);
   if (!parsed.ok) return { ok: false, status: 400, error: parsed.error };
 
@@ -135,6 +136,10 @@ export async function explainPlan(body, { fetchImpl = globalThis.fetch, apiKey =
   if (!apiKey) return { ok: false, status: 503, error: 'AI explanations are not configured on this server.' };
 
   const { system, user } = buildPrompt(built.plan, parsed);
+  // Identical plans and languages get identical prompts, so repeat requests skip the API call.
+  const cacheKey = createHash('sha256').update(`${model}\n${system}\n${user}`).digest('hex');
+  const cached = cache?.get(cacheKey);
+  if (cached) return { ok: true, text: cached.text, model: cached.model, cached: true };
   const payload = JSON.stringify({
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text: user }] }],
@@ -159,7 +164,10 @@ export async function explainPlan(body, { fetchImpl = globalThis.fetch, apiKey =
       });
       if (res.ok) {
         const text = parseGeminiResponse(await res.json());
-        if (text) return { ok: true, text, model: candidate };
+        if (text) {
+          cache?.set(cacheKey, { text, model: candidate });
+          return { ok: true, text, model: candidate };
+        }
         detail = `${candidate}: empty or blocked response`;
         continue;
       }

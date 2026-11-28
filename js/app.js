@@ -5,6 +5,7 @@
 import { buildPlan } from './engine.js';
 import { fetchLiveAir, LookupError } from './api.js';
 import { requestExplanation, ExplainError } from './explain.js';
+import { createMemo } from './memo.js';
 import { MODES, COOKING_FUELS, PUBLIC_TRANSPORT } from './constants.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,6 +13,7 @@ const form = $('plan-form');
 let liveHourly = null; // cleanest-hours data from the latest city lookup
 let livePlace = '';
 let lastRaw = null;
+const airLookups = createMemo({ ttlMs: 10 * 60 * 1000, max: 10 }); // repeat city lookups within a session
 
 function el(tag, { className, text } = {}, children = []) {
   const node = document.createElement(tag);
@@ -81,7 +83,12 @@ async function onLookup() {
   status.textContent = 'Looking up air quality…';
   button.disabled = true;
   try {
-    const air = await fetchLiveAir($('city').value);
+    const cityKey = $('city').value.trim().toLowerCase();
+    let air = airLookups.get(cityKey);
+    if (!air) {
+      air = await fetchLiveAir($('city').value);
+      airLookups.set(cityKey, air);
+    }
     $('pm25').value = air.pm25 ?? '';
     $('pm10').value = air.pm10 ?? '';
     $('aqi').value = '';

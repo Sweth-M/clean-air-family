@@ -6,6 +6,7 @@ import { RateLimiter } from '../server/ratelimit.js';
 import { createAppServer, readApiKey, keySource, customEnvNames } from '../server.js';
 import { buildPlan } from '../js/engine.js';
 import { requestExplanation, ExplainError } from '../js/explain.js';
+import { createMemo } from '../js/memo.js';
 
 const input = { pm25: 150, mode: 'car_petrol', distanceKm: 8, publicTransport: 'metro', youngChildren: true };
 const geminiOk = (text) => async () => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }] }) });
@@ -145,13 +146,13 @@ test('HTTP: static files are served with security headers and nothing else leaks
 
 test('client requestExplanation returns text and maps errors to ExplainError', async () => {
   const ok = async () => ({ ok: true, json: async () => ({ text: 'hi' }) });
-  assert.equal(await requestExplanation({ input, language: 'en' }, ok), 'hi');
+  assert.equal(await requestExplanation({ input, language: 'en' }, ok, createMemo()), 'hi');
   const down = async () => ({ ok: false, json: async () => ({ error: 'Too many requests.' }) });
-  await assert.rejects(() => requestExplanation({ input, language: 'en' }, down), /Too many requests/);
+  await assert.rejects(() => requestExplanation({ input, language: 'en' }, down, createMemo()), /Too many requests/);
   const boom = async () => { throw new Error('x'); };
-  await assert.rejects(() => requestExplanation({ input, language: 'en' }, boom), ExplainError);
+  await assert.rejects(() => requestExplanation({ input, language: 'en' }, boom, createMemo()), ExplainError);
   const empty = async () => ({ ok: true, json: async () => ({ text: '  ' }) });
-  await assert.rejects(() => requestExplanation({ input, language: 'en' }, empty), ExplainError);
+  await assert.rejects(() => requestExplanation({ input, language: 'en' }, empty, createMemo()), ExplainError);
 });
 
 test('readApiKey trims whitespace, accepts the alternative name and never invents a key', () => {
