@@ -4,7 +4,9 @@ A winter-smog assistant for families. Enter today's air quality and a few facts 
 
 Built for PromptWars Virtual, Challenge 06: Urban Air Quality Assistant. A **GenAI-powered** assistant: deterministic rules decide the advice, and Gemini explains it in plain language in English, Hindi or Kannada.
 
-**Live demo:** _add your deployed link here_ · **Demo video:** _add your video link here_
+**Live demo:** https://clean-air-family-2.onrender.com
+
+![Demo: a severe-smog day for a family with a child, from inputs to plan and impact](docs/demo.gif)
 
 ## Chosen vertical and persona
 
