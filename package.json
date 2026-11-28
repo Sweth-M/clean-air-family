@@ -12,6 +12,8 @@
     "start": "node server.js",
     "test": "node --test \"tests/*.test.js\"",
     "check": "node scripts/check.js",
+    "lint": "npx --yes eslint@9.39.5 .",
+    "typecheck": "npx --yes -p typescript@7.0.2 tsc -p jsconfig.json",
     "verify": "npm run check && npm test"
   }
 }

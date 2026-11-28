@@ -27,12 +27,35 @@
  * @property {number} planUg      PM2.5 breathed when the plan is followed (µg)
  * @property {number} reductionPct  signed: positive means lower exposure
  * @property {number} weeklyCo2SavedKg
- * @property {boolean} swap         a commute swap is suggested
+ * @property {{from: string, to: string, minutesOneWay: number, exposureCutPct: number}|null} swap  the suggested commute swap, or null
  * @property {boolean} maskApplied  the estimate assumes a well-fitted N95
+ *
+ * @typedef {Object} Window  A run of consecutive hours with its average PM2.5.
+ * @property {number} startHour
+ * @property {number} endHour
+ * @property {number} avgPm25
+ *
+ * @typedef {Object} Windows
+ * @property {Window} best   cleanest window of the day
+ * @property {Window} worst  dirtiest window of the day
+ *
+ * @typedef {{field: string, message: string}} FieldError  A validation problem tied to one form field.
+ *
+ * @typedef {Object} NormalisedInput  Validated, typed input produced by validateInput.
+ * @property {number|null} pm25
+ * @property {number|null} pm10
+ * @property {number|null} aqi
+ * @property {{youngChildren: boolean, seniors: boolean, condition: boolean, pregnant: boolean}} household
+ * @property {{purifier: boolean, cooking: string}} home
+ * @property {{mode: string, distanceKm: number, daysPerWeek: number, publicTransport: string}} commute
+ * @property {number} outdoorMinutes
  *
  * @typedef {Object} Plan  The result of a successful buildPlan call.
  * @property {number} aqi
- * @property {{label: string}} band  CPCB category
+ * @property {number|null} pm25      PM2.5 used for the exposure estimate
+ * @property {boolean} raised        the level was raised one step for sensitive household members
+ * @property {Windows|null} windows  cleanest and dirtiest hours, when hourly data was supplied
+ * @property {{label: string, level: number}} band  CPCB category
  * @property {number} level          0 to 5, raised one step for sensitive households
  * @property {string} headline
  * @property {string} summary

@@ -26,14 +26,15 @@ export { chooseAlternative } from './engine/impact.js';
  * Builds the personalised plan for one household on one day.
  * @param {HouseholdInput} raw form values
  * @param {{hourly?: HourlyReading[]|null}} [options] hourly PM2.5 for the cleanest-window advice
- * @returns {{ok: true, plan: Plan}|{ok: false, errors: {field: string, message: string}[]}}
+ * @returns {{ok: true, plan: Plan}|{ok: false, errors: import('./engine/types.js').FieldError[]}}
  */
 export function buildPlan(raw, { hourly = null } = {}) {
   const checked = validateInput(raw);
   if (!checked.ok) return checked;
   const { input } = checked;
 
-  const aqi = input.aqi ?? computeAqi(input);
+  // validateInput guarantees at least one of PM2.5, PM10 or AQI is present.
+  const aqi = /** @type {number} */ (input.aqi ?? computeAqi(input));
   const pm25 = input.pm25 ?? aqiToPm25(aqi);
   const band = bandForAqi(aqi);
   const h = input.household;

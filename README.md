@@ -69,6 +69,8 @@ Over 70 tests (including one that follows the page's real import graph through t
 
 ```bash
 npm run check   # dependency-free quality gate: every file parses; no tabs, trailing spaces, debugger, innerHTML or console.log in browser code
+npm run lint    # ESLint (pinned, fetched on demand): undefined names, unused code, shadowing, loose equality
+npm run typecheck  # TypeScript checks the JSDoc types in js/ with strictNullChecks (no build step)
 npm run verify  # check + tests
 ```
 
@@ -103,7 +105,10 @@ server/cache.js       TTL cache for Gemini answers
 server/ratelimit.js   per-client and global limiter
 server/secrets.js     API key lookup (env var or secret file)
 scripts/check.js      dependency-free quality gate
-tests/                engine, api, html/security, explain and performance tests
+tests/                engine, api, html/security, explain, performance and UI tests
+tests/helpers/fake-dom.js  tiny DOM stand-in so the UI modules are tested without a browser
+eslint.config.js      lint rules (no plugins)
+jsconfig.json         type-check settings for the JSDoc types
 Dockerfile            container image with a health check
 ```
 

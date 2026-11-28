@@ -34,7 +34,7 @@ export function createAppServer({
   return createServer(async (req, res) => {
     let pathname;
     try {
-      pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
     } catch {
       return send(res, 400, 'Bad request');
     }

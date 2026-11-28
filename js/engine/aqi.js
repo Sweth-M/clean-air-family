@@ -15,7 +15,11 @@ function subIndex(conc, breakpoints) {
   return last[3];
 }
 
-/** CPCB AQI from PM2.5 and/or PM10 (worst sub-index wins). Returns null if neither is usable. */
+/**
+ * CPCB AQI from PM2.5 and/or PM10 (worst sub-index wins). Returns null if neither is usable.
+ * @param {{pm25?: number|null, pm10?: number|null}} [readings]
+ * @returns {number|null}
+ */
 export function computeAqi({ pm25, pm10 } = {}) {
   const parts = [subIndex(pm25, PM25_BREAKPOINTS), subIndex(pm10, PM10_BREAKPOINTS)].filter(isNum);
   return parts.length ? Math.max(...parts) : null;

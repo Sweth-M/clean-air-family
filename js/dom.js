@@ -1,5 +1,10 @@
 /** Tiny DOM helpers. All text goes in through textContent, so there is no HTML-injection surface. */
 
+/**
+ * Looks up an element by id. Typed `any` on purpose: the page mixes inputs, selects, buttons and
+ * sections, and every caller knows which one it asked for.
+ * @type {(id: string) => any}
+ */
 export const $ = (id) => document.getElementById(id);
 
 /**

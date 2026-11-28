@@ -15,7 +15,11 @@ function optionalNumber(raw, key, errors, { integer = false } = {}) {
   return n;
 }
 
-/** Validates and normalises raw form values. Never throws. */
+/**
+ * Validates and normalises raw form values. Never throws.
+ * @param {import('./types.js').HouseholdInput} [raw]
+ * @returns {{ok: false, errors: import('./types.js').FieldError[]}|{ok: true, input: import('./types.js').NormalisedInput}}
+ */
 export function validateInput(raw = {}) {
   const errors = [];
   const pm25 = optionalNumber(raw, 'pm25', errors);

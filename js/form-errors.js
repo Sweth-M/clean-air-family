@@ -23,7 +23,7 @@ export function showErrors(form, errors) {
     if (input) {
       input.setAttribute('aria-invalid', 'true');
       const a = el('a', { text: message });
-      a.href = `#${field}`;
+      a.setAttribute('href', `#${field}`);
       a.addEventListener('click', (e) => { e.preventDefault(); input.focus(); });
       li.append(a);
       const slot = $(`err-${field}`);

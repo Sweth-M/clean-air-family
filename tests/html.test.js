@@ -91,3 +91,12 @@ test('README keeps every section reviewers expect and lists every source module'
   for (const f of listed('js/engine')) assert.ok(readme.includes(`js/engine/${f}`), `README layout lists js/engine/${f}`);
   for (const f of listed('server')) assert.ok(readme.includes(`server/${f}`), `README layout lists server/${f}`);
 });
+
+test('page has a no-JavaScript fallback and print and forced-colors styles', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../css/styles.css', import.meta.url), 'utf8');
+  assert.match(html, /<noscript>[\s\S]*N95[\s\S]*<\/noscript>/);
+  assert.match(css, /@media \(forced-colors: active\)/);
+  assert.match(css, /@media print/);
+  assert.match(css, /prefers-reduced-motion/);
+});

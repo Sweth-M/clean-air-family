@@ -51,6 +51,7 @@ export function computeImpact(input, level, windows, pm25) {
   // Signed: negative means the plan raises personal exposure (e.g. bus vs car when air is clean).
   const reductionPct = baselineUg > 0 ? Math.round((1 - planUg / baselineUg) * 100) : 0;
 
+  /** @type {import('./types.js').Impact['swap']} */
   let swap = null;
   let weeklyCo2SavedKg = 0;
   if (alt) {

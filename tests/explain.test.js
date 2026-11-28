@@ -204,7 +204,7 @@ test('explainPlan falls back to another model when the first is not found, but s
 
 test('explainPlan moves to the next model when one is overloaded (503) or times out', async () => {
   const seen = [];
-  const flaky = async (url, opts) => {
+  const flaky = async (url) => {
     const m = url.match(/models\/([^:]+):/)[1];
     seen.push(m);
     if (seen.length === 1) return { ok: false, status: 503, json: async () => ({ error: { message: 'high demand' } }) };

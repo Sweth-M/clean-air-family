@@ -23,7 +23,10 @@ const INPUT_KEYS = [
   'purifier', 'cooking', 'mode', 'distanceKm', 'daysPerWeek', 'publicTransport', 'outdoorMinutes',
 ];
 
-/** Validates an /api/explain request body. Returns {ok, ...} or {ok:false, error}. */
+/**
+ * Validates an /api/explain request body.
+ * @returns {{ok: true, language: string, input: object, place: string, hourly: {hour: number, pm25: number}[]|null}|{ok: false, error: string}}
+ */
 export function parseRequest(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { ok: false, error: 'Invalid request.' };
   const language = body.language ?? 'en';
@@ -45,6 +48,7 @@ export function parseRequest(body) {
     place = body.place.replace(/[^\p{L}\p{N} ,.\-']/gu, '').trim().slice(0, 80);
   }
 
+  /** @type {{hour: number, pm25: number}[]|null} */
   let hourly = null;
   if (body.hourly !== undefined && body.hourly !== null) {
     if (!Array.isArray(body.hourly) || body.hourly.length > 24) return { ok: false, error: 'Invalid hourly data.' };
@@ -125,7 +129,11 @@ export function parseGeminiResponse(json) {
 }
 
 /**
- * @returns {Promise<{ok:true,text:string,model:string}|{ok:false,status:number,error:string}>}
+ * Validates the request, rebuilds the plan, and asks Gemini to explain it (with model fallback).
+ * `cached` is true when the answer came from the cache; `detail` is a scrubbed server-side log line on failure.
+ * @param {unknown} body  the raw request body
+ * @param {{fetchImpl?: typeof fetch, apiKey?: string, model?: string, cache?: import('./cache.js').TtlCache|null}} [options]
+ * @returns {Promise<{ok:true,text:string,model:string,cached?:boolean}|{ok:false,status:number,error:string,detail?:string}>}
  */
 export async function explainPlan(body, { fetchImpl = globalThis.fetch, apiKey = '', model = DEFAULT_MODEL, cache = null } = {}) {
   const parsed = parseRequest(body);
@@ -138,7 +146,7 @@ export async function explainPlan(body, { fetchImpl = globalThis.fetch, apiKey =
   const { system, user } = buildPrompt(built.plan, parsed);
   // Identical plans and languages get identical prompts, so repeat requests skip the API call.
   const cacheKey = createHash('sha256').update(`${model}\n${system}\n${user}`).digest('hex');
-  const cached = cache?.get(cacheKey);
+  const cached = /** @type {{text: string, model: string}|undefined} */ (cache?.get(cacheKey));
   if (cached) return { ok: true, text: cached.text, model: cached.model, cached: true };
   const payload = JSON.stringify({
     systemInstruction: { parts: [{ text: system }] },
@@ -171,8 +179,8 @@ export async function explainPlan(body, { fetchImpl = globalThis.fetch, apiKey =
         detail = `${candidate}: empty or blocked response`;
         continue;
       }
-      const body = await res.json().catch(() => ({}));
-      const message = String(body?.error?.message ?? '').replace(apiKey, '[key]').slice(0, 200);
+      const errorBody = await res.json().catch(() => ({}));
+      const message = String(errorBody?.error?.message ?? '').replace(apiKey, '[key]').slice(0, 200);
       detail = `${candidate}: HTTP ${res.status} ${message}`;
       // A bad or unauthorised key will fail on every model, so stop. Anything else (model missing,
       // overloaded, rate-limited, server error) may succeed on the next model.

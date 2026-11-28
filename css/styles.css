@@ -153,3 +153,16 @@ a { color: var(--accent); }
 .ai h3 { margin: 0.5rem 0 0.5rem; font-size: 1.1rem; }
 .ai-output p { margin: 0.5rem 0; white-space: pre-line; }
 .ai-output:empty { display: none; }
+
+.noscript { margin: 1rem auto; max-width: 60rem; padding: 0.75rem 1rem; border: 2px solid var(--focus); border-radius: 8px; background: #fff; }
+
+@media (forced-colors: active) {
+  :focus-visible { outline: 3px solid Highlight; }
+  .badge, .ai, section { border: 1px solid CanvasText; }
+}
+
+@media print {
+  form, .ai button, #explain-btn, .site-header nav { display: none !important; }
+  body { background: #fff; color: #000; }
+  a::after { content: " (" attr(href) ")"; }
+}

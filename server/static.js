@@ -58,7 +58,8 @@ export function chooseEncoding(acceptEncoding = '', entry) {
  */
 export function createStaticHandler(root) {
   const files = new Map(publicPaths(root).map((url) => [url, buildEntry(root, url)]));
-  files.set('/', files.get('/index.html'));
+  const index = files.get('/index.html');
+  if (index) files.set('/', index);
 
   return function serveStatic(req, res, pathname) {
     const entry = files.get(pathname);
@@ -68,7 +69,7 @@ export function createStaticHandler(root) {
     if (req.headers['if-none-match'] === entry.etag) return send(res, 304, '', baseHeaders);
 
     const encoding = chooseEncoding(req.headers['accept-encoding'], entry);
-    const body = encoding === 'identity' ? entry.identity : entry[encoding];
+    const body = (encoding === 'br' ? entry.br : encoding === 'gzip' ? entry.gzip : null) ?? entry.identity;
     const headers = { ...baseHeaders, 'Content-Length': body.length };
     if (encoding !== 'identity') headers['Content-Encoding'] = encoding;
     return send(res, 200, req.method === 'HEAD' ? '' : body, headers);

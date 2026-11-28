@@ -12,9 +12,11 @@ import { renderPlan } from './render.js';
 import { MODES, COOKING_FUELS, PUBLIC_TRANSPORT } from './constants.js';
 
 const form = $('plan-form');
+/** @type {import('./engine/types.js').HourlyReading[]|null} */
 let liveHourly = null; // cleanest-hours data from the latest city lookup
 let livePlace = '';
-let lastRaw = null;
+/** @type {Record<string, FormDataEntryValue>|null} */
+let lastRaw = null; // the form values behind the plan currently on screen
 const airLookups = createMemo({ ttlMs: 10 * 60 * 1000, max: 10 }); // repeat city lookups within a session
 
 function init() {
@@ -30,6 +32,7 @@ function init() {
 
 function readForm() {
   const data = new FormData(form);
+  /** @type {Record<string, FormDataEntryValue>} */
   const raw = {};
   for (const [k, v] of data.entries()) raw[k] = v;
   return raw;
@@ -84,7 +87,7 @@ async function onExplain() {
   status.textContent = 'Asking Gemini\u2026';
   button.disabled = true;
   try {
-    const text = await requestExplanation({ input, hourly: liveHourly, place: livePlace || lastRaw.city || '', language });
+    const text = await requestExplanation({ input, hourly: liveHourly, place: livePlace || String(lastRaw.city ?? ''), language });
     const out = $('ai-output');
     out.lang = language;
     out.replaceChildren(...text.split(/\n{2,}/).map((para) => el('p', { text: para.trim() })).filter((p) => p.textContent));
